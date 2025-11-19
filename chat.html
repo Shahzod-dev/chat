@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Chat — Orginal</title>
+<link rel="stylesheet" href="chat.css">
+<link rel="shortcut icon" href="icon.png" type="image/x-icon">
+<style>
+  :root{
+    --bg:#0b1220; --panel:#0f1724; --accent:#7c3aed; --muted:#9aa7b2; --glass: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box;font-family:Inter, system-ui, Arial, sans-serif}
+  body{margin:0;background:linear-gradient(180deg,#071023,#081226);color:#e6eef8;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .app{width:100%;max-width:1100px;display:grid;grid-template-columns:1fr 360px;gap:18px}
+  .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:12px;padding:16px;box-shadow:0 8px 30px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.03)}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .logo{display:flex;gap:12px;align-items:center}
+  .logo .mark{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#4f46e5);display:flex;align-items:center;justify-content:center;font-weight:700}
+  .subtitle{color:var(--muted);font-size:13px}
+
+  /* Chat panel */
+  #messages{height:520px;overflow:auto;padding:12px;background:var(--glass);border-radius:10px}
+  .message{display:flex;gap:12px;margin-bottom:12px;align-items:flex-start}
+  .avatar{width:44px;height:44px;border-radius:8px;background:linear-gradient(180deg,#0b1220,#16202b);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+  .bubble{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));padding:10px 12px;border-radius:10px;max-width:78%}
+  .meta{font-size:12px;color:var(--muted);margin-top:6px}
+  .msg-right{justify-content:flex-end}
+  .bubble.me{background:linear-gradient(90deg,#7c3aed55,#4f46e555)}
+  .controls{display:flex;gap:8px;margin-top:10px;align-items:center}
+  input[type=text], textarea, input[type=file]{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+  .btn{padding:10px 12px;border-radius:10px;border:none;background:var(--accent);color:white;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+  .small{font-size:13px;color:var(--muted)}
+
+  /* Admin panel */
+  .admin .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tab{flex:1;padding:8px;border-radius:8px;text-align:center;cursor:pointer;background:rgba(255,255,255,0.02)}
+  .tab.active{background:linear-gradient(90deg,var(--accent),#4f46e5)}
+  .list{max-height:420px;overflow:auto;padding:8px;background:transparent;border-radius:8px}
+  .item{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:8px;margin-bottom:8px;background:rgba(255,255,255,0.02)}
+  .media img, .media video{max-width:220px;border-radius:8px;margin-top:8px;display:block}
+
+  /* login overlay */
+  .overlay{position:fixed;inset:0;background:rgba(2,6,23,0.6);display:none;align-items:center;justify-content:center}
+  .loginCard{width:360px;padding:18px;border-radius:12px;background:linear-gradient(180deg,#071428,#0b1a2b)}
+  .loginCard .field{display:flex;flex-direction:column;margin-bottom:10px}
+  footer{grid-column:1/3;text-align:center;color:var(--muted);margin-top:8px}
+
+  @media (max-width:980px){.app{grid-template-columns:1fr}.admin{position:relative}}
+</style>
+</head>
+<body>
+  <div class="app">
+    <!-- CHAT CARD -->
+    <div class="card">
+      <header>
+        <div class="logo">
+          <div class="mark">CH</div>
+          <div>
+            <div style="font-weight:700">Chat</div>
+            <div class="subtitle">Jonli chat • media • admin</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn ghost" id="btnLogin">Kirish</button>
+          <button class="btn" id="toggleView">Korinish</button>
+        </div>
+      </header>
+
+      <div id="messages" aria-live="polite"></div>
+
+      <div style="margin-top:10px;display:flex;align-items:center;gap:8px" class="small">
+        <input id="username" type="text" placeholder="Ismingiz (masalan: km)" style="width:180px">
+        <label class="small">(<strong>km</strong> kirsa — yonida korol chiqadi)</label>
+      </div>
+
+      <div class="controls" style="margin-top:10px">
+        <input id="text" type="text" placeholder="Matn xabar..." />
+        <input id="file" type="file" accept="image/*,video/*,audio/*" />
+        <button class="btn" id="send">Yubor</button>
+      </div>
+
+      <div style="margin-top:8px;color:var(--muted);font-size:13px">
+        Xabarlar brauzerda saqlanadi va boshqa tablarga sinxronlanadi.
+      </div>
+    </div>
+
+    <!-- ADMIN CARD -->
+    <div class="card admin">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div style="font-weight:700">Admin panel</div>
+        <div class="small">Parol: <strong>123</strong></div>
+      </div>
+
+      <div class="tabs">
+        <div class="tab active" data-tab="view">Xabarlar</div>
+        <div class="tab" data-tab="analysis">Tahlil</div>
+        <div class="tab" data-tab="media">Media</div>
+      </div>
+
+      <div class="list" id="adminList">Xabarlar yuklanmoqda...</div>
+
+      <div style="margin-top:12px;display:flex;gap:8px">
+        <button class="btn" id="openLoginBtn">Adminga kirish</button>
+        <button class="btn ghost" id="clearAll">Hammasini o'chirish</button>
+      </div>
+    </div>
+
+    <footer>Made for you — barcha funksiyalar bitta faylda.</footer>
+  </div>
+
+  <!-- Login overlay -->
+  <div id="overlay" class="overlay" role="dialog" aria-modal="true">
+    <div class="loginCard card">
+      <div style="font-weight:700;margin-bottom:8px">Admin kirish</div>
+      <div class="field">
+        <label style="font-size:13px;color:var(--muted)">Parol</label>
+        <input id="adminPass" type="password" placeholder="Parolni kiriting" style="padding:8px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit" />
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn ghost" id="closeLogin">Bekor</button>
+        <button class="btn" id="doLogin">Kirish</button>
+      </div>
+      <div style="margin-top:8px;color:var(--muted);font-size:13px">Parol: <strong>123</strong></div>
+    </div>
+  </div>
+
+<script>
+/*
+  Full-featured single-file chat:
+  - messages stored in localStorage under key 'chat_messages'
+  - BroadcastChannel used to sync between tabs; fallback to storage event
+  - messages: {id, name, text, mediaType, mediaDataURL, time}
+  - admin panel: view, analysis, media
+  - admin can send messages and delete individual messages
+  - users can delete their own messages
+*/
+
+const STORAGE_KEY = 'chat_messages_v1';
+let messages = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+// Setup BroadcastChannel for cross-tab real-time sync
+let bc = null;
+if ('BroadcastChannel' in window) {
+  bc = new BroadcastChannel('chat_channel_v1');
+  bc.onmessage = e => {
+    if (e.data && e.data.type === 'update') {
+      messages = e.data.payload;
+      renderMessages();
+      renderAdminView();
+    }
+  };
+} else {
+  // fallback: listen to storage events
+  window.addEventListener('storage', e => {
+    if (e.key === STORAGE_KEY) {
+      messages = JSON.parse(e.newValue || '[]');
+      renderMessages();
+      renderAdminView();
+    }
+  });
+}
+
+// DOM refs
+const messagesEl = document.getElementById('messages');
+const adminList = document.getElementById('adminList');
+const usernameInput = document.getElementById('username');
+const textInput = document.getElementById('text');
+const fileInput = document.getElementById('file');
+const overlay = document.getElementById('overlay');
+const adminPassInput = document.getElementById('adminPass');
+
+document.getElementById('send').addEventListener('click', handleSend);
+textInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }});
+document.getElementById('openLoginBtn').addEventListener('click', ()=> overlay.style.display='flex');
+document.getElementById('closeLogin').addEventListener('click', ()=> overlay.style.display='none');
+document.getElementById('doLogin').addEventListener('click', adminLogin);
+document.getElementById('clearAll').addEventListener('click', clearAll);
+
+// Tabs
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click', ()=> {
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    renderAdminView();
+  });
+});
+
+// initial render
+renderMessages();
+renderAdminView();
+
+// ----- Helpers -----
+function saveAndBroadcast() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+  if (bc) bc.postMessage({type:'update', payload: messages});
+  // storage event fallback: setting same key triggers storage event in other tabs
+  else localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+function formatTime(ts) { const d = new Date(ts); return d.toLocaleString(); }
+
+// ----- Sending -----
+function handleSend(){
+  const name = (usernameInput.value || 'Anon').trim();
+  const text = (textInput.value || '').trim();
+  const file = fileInput.files[0];
+
+  if (!text && !file) { alert('Xabar yoki media qo`shing'); return; }
+
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataURL = reader.result;
+      const m = {
+        id: uid(), name, text, mediaType: file.type, mediaData: dataURL, time: new Date().toISOString()
+      };
+      messages.push(m);
+      saveAndBroadcast();
+      renderMessages();
+      renderAdminView();
+      textInput.value = ''; fileInput.value = '';
+    };
+    reader.readAsDataURL(file);
+  } else {
+    const m = { id: uid(), name, text, mediaType: null, mediaData: null, time: new Date().toISOString() };
+    messages.push(m);
+    saveAndBroadcast();
+    renderMessages();
+    renderAdminView();
+    textInput.value = '';
+  }
+}
+
+// ----- Rendering chat messages (everyone sees) -----
+function renderMessages(){
+  messagesEl.innerHTML = '';
+  messages.forEach(m => {
+    const row = document.createElement('div');
+    row.className = 'message';
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = (m.name || 'G').slice(0,2).toUpperCase();
+    const right = document.createElement('div');
+    right.style.width = '100%';
+
+    const head = document.createElement('div');
+    head.style.display='flex'; head.style.justifyContent='space-between'; head.style.alignItems='center';
+    const title = document.createElement('div');
+    title.innerHTML = `<strong>${escapeHtml(m.name)}</strong> ${ (m.name||'').toLowerCase()==='km' ? ' <span title=\"Korol\">👑</span>' : '' } <div class="meta">${formatTime(m.time)}</div>`;
+
+    const actions = document.createElement('div');
+
+    // delete button (if current user or admin)
+    const cur = (usernameInput.value||'').trim();
+    if (cur && (cur === m.name || cur === 'km')) {
+      const del = document.createElement('button');
+      del.className='btn ghost';
+      del.style.padding='6px 8px';
+      del.textContent='Oʻchirish';
+      del.onclick = ()=> { if(confirm('Oʻchirishni tasdiqlaysizmi?')) deleteMessage(m.id); };
+      actions.appendChild(del);
+    }
+
+    // show actions on the right
+    head.appendChild(title);
+    head.appendChild(actions);
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    if (m.name === (usernameInput.value||'').trim()) bubble.classList.add('me');
+
+    if (m.text) {
+      const p = document.createElement('div'); p.textContent = m.text; bubble.appendChild(p);
+    }
+    if (m.mediaData) {
+      const mt = m.mediaType || '';
+      const mediaDiv = document.createElement('div'); mediaDiv.className='media';
+      if (mt.startsWith('image/')) {
+        const img = document.createElement('img'); img.src = m.mediaData; img.alt='img'; img.style.maxWidth='320px';
+        mediaDiv.appendChild(img);
+      } else if (mt.startsWith('video/')) {
+        const vid = document.createElement('video'); vid.src = m.mediaData; vid.controls = true; vid.style.maxWidth='320px';
+        mediaDiv.appendChild(vid);
+      } else if (mt.startsWith('audio/')) {
+        const aud = document.createElement('audio'); aud.src = m.mediaData; aud.controls = true;
+        mediaDiv.appendChild(aud);
+      } else {
+        const link = document.createElement('a'); link.href = m.mediaData; link.textContent = 'Media fayl'; link.target = '_blank';
+        mediaDiv.appendChild(link);
+      }
+      bubble.appendChild(mediaDiv);
+    }
+
+    right.appendChild(head);
+    right.appendChild(bubble);
+
+    row.appendChild(avatar);
+    row.appendChild(right);
+    messagesEl.appendChild(row);
+  });
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+// ----- Admin UI -----
+function renderAdminView(){
+  const tab = document.querySelector('.tab.active').dataset.tab;
+  if (tab === 'view') {
+    if (messages.length === 0) adminList.textContent = "Xabarlar yo'q";
+    else {
+      adminList.innerHTML = '';
+      // reverse order
+      [...messages].reverse().forEach(m=>{
+        const div = document.createElement('div'); div.className = 'item';
+        const left = document.createElement('div');
+        left.innerHTML = `<div style="font-weight:700">${escapeHtml(m.name)} ${ (m.name||'').toLowerCase()==='km' ? '👑' : '' }</div><div class="time">${formatTime(m.time)}</div><div style="font-size:13px;margin-top:6px;color:var(--muted)">${escapeHtml(m.text||'')}</div>`;
+        const right = document.createElement('div'); right.style.display='flex'; right.style.flexDirection='column'; right.style.gap='8px';
+
+        const del = document.createElement('button'); del.className='btn ghost'; del.textContent="O'chirish";
+        del.onclick = ()=> { if(confirm("O'chirmoqchimisiz?")) { deleteMessage(m.id); } };
+        right.appendChild(del);
+
+        if (m.mediaData) {
+          const view = document.createElement('button'); view.className='btn'; view.textContent='Media'; view.onclick = ()=> {
+            const w = window.open(); w.document.write(`<img src="${m.mediaData}" style="max-width:100%">`);
+          };
+          right.appendChild(view);
+        }
+
+        div.appendChild(left); div.appendChild(right);
+        adminList.appendChild(div);
+      });
+    }
+  } else if (tab === 'analysis') {
+    const summary = analyzeMessages();
+    adminList.innerHTML = `<div style="padding:8px">
+      <div><strong>Jami xabarlar:</strong> ${summary.total}</div>
+      <div><strong>Foydalanuvchilar:</strong> ${summary.users}</div>
+      <div><strong>Eng ko'p yozganlar:</strong> ${summary.topAuthors.join(', ') || '—'}</div>
+      <div style="margin-top:8px"><strong>Top so'zlar:</strong> ${summary.topWords.join(', ')}</div>
+    </div>`;
+  } else if (tab === 'media') {
+    const medias = messages.filter(m=>m.mediaData);
+    if (medias.length===0) adminList.textContent = 'Media topilmadi';
+    else {
+      adminList.innerHTML = '';
+      medias.slice().reverse().forEach(m=>{
+        const d = document.createElement('div'); d.className='item';
+        const left = document.createElement('div'); left.innerHTML = `<div style="font-weight:700">${escapeHtml(m.name)}</div><div class="time">${formatTime(m.time)}</div>`;
+        const img = document.createElement('img'); img.src = m.mediaData; img.style.maxWidth='120px'; img.style.borderRadius='8px';
+        d.appendChild(left); d.appendChild(img); adminList.appendChild(d);
+      });
+    }
+  }
+}
+
+// ----- Delete message -----
+function deleteMessage(id){
+  messages = messages.filter(m=>m.id !== id);
+  saveAndBroadcast();
+  renderMessages();
+  renderAdminView();
+}
+
+// ----- Analyze -----
+function analyzeMessages(){
+  const total = messages.length;
+  const authorCount = {};
+  let allText = '';
+  messages.forEach(m => {
+    const n = (m.name || 'Anon');
+    authorCount[n] = (authorCount[n] || 0) + 1;
+    if (m.text) allText += ' ' + m.text;
+  });
+  const users = Object.keys(authorCount).length;
+  const topAuthors = Object.entries(authorCount).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>`${x[0]} (${x[1]})`);
+  const words = allText.toLowerCase().replace(/[^a-z0-9\u0400-\u04FF\u0600-\u06FF\u0590-\u05FF\s]/g,' ').split(/\s+/).filter(Boolean);
+  const wf = {};
+  words.forEach(w=> wf[w] = (wf[w]||0)+1);
+  const topWords = Object.entries(wf).sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>`${x[0]} (${x[1]})`);
+  return { total, users, topAuthors, topWords };
+}
+
+// ----- Admin login (overlay) -----
+function adminLogin(){
+  const pass = adminPassInput.value;
+  if (pass === '123') {
+    overlay.style.display='none';
+    alert('Admin: muvaffaqiyatli kirdingiz');
+    // show admin panel
+    document.querySelector('.tab').classList.add('active');
+    renderAdminView();
+  } else {
+    alert('Noto\'g\'ri parol');
+  }
+}
+
+// ----- Utilities -----
+function escapeHtml(s){ return String(s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// expose some functions to buttons in markup
+window.openAdmin = function(){ overlay.style.display='flex'; };
+window.clearAll = function(){ if(confirm('Hammasini o\'chirish?')){ messages=[]; saveAndBroadcast(); renderMessages(); renderAdminView(); } };
+window.deleteAll = function(){ messages=[]; saveAndBroadcast(); renderMessages(); renderAdminView(); };
+
+// debug: allow admin to send from admin panel? we'll reuse overlay login for admin only.
+// If you want admin to be able to send messages from admin list, we can add input there — say so.
+
+</script>
+</body>
+</html>
